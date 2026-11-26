@@ -136,6 +136,20 @@ inside a sheet (`[Example Dialogues]:`) and a section inside a container
 table is where the eleven structural splits get confirmed. A rule here would have split the Fate
 book's Location Images entry into five.
 
+The sample was not the book. The additive rule measured in
+`JANITOR-CAPTURE-MEASUREMENTS.md` §2i applied here too: paging the author's published 333-row list
+through **56 probes** grew the capture to **956 blocks, 1,260,532 chars and 321 Servant sheets**.
+Three empty probes in a row ended the pass.
+
+| Grand Order | sample | full pass |
+| --- | --- | --- |
+| Capture blocks | 139 | **956** |
+| Characters | 286,547 | **1,260,532** |
+| Deterministic entries | 16 | **329** |
+| Servant sheets | 15 | **321** |
+| Containers | 0 | **11** |
+
+
 ## Review pass (P3)
 
 The segmenter never guesses. Everything it cannot prove is a *candidate*, and a candidate is
@@ -152,18 +166,27 @@ download `decisions.json` and pass it along:
 `-` is the empty keys slot. Decisions are applied before assembly and re-verified, so a book that
 was not `ok` can only become one by proving it:
 
-| Grand Order | before review | after review |
+| Grand Order (full pass) | before review | after review |
 | --- | --- | --- |
-| Entries | 16 | **27** |
-| Characters | 286,517 | 286,495 (22 separators) |
-| Containers | 0 | 11 |
-| Review actions | — | 11 splits + 1 rename |
-| Gate | 1 duplicate title | **ok** |
+| Entries | 329 | **340** |
+| Characters | 1,259,880 | 1,259,858 (22 separators) |
+| Containers | 11 | 11 |
+| Review actions | — | 11 splits + 6 renames |
+| Gate | 5 duplicate titles | **ok** |
 
-The rename is the interesting one: two entries are literally titled **Goetia**, so one becomes
-`Goetia (Servant)`. The body still says `- Servant Name: Goetia;` and stays verbatim, so the title
-gate accepts a parenthesised qualifier and nothing else — the same trick the Fate book needed for
+The splits are the same structural ones the sample promised: `[Additional Staff List]:`,
+`- [Team A]:`, `[Enemies Will ONLY Appear in their proper Singularities]:`, one NPC container per
+Singularity, and the Prologue. Five duplicate titles needed their qualifier — **Goetia (Servant)**,
+**Medusa (Servant)**, **Dom Pedro I (Servant)**, **Gilgamesh (Servant)**, **Lancelot (Servant)** —
+and the rules text became **Grail War Rules**. Bodies stay verbatim, so the title gate accepts a
+parenthesised qualifier and nothing else, the same trick the Fate book needed for
 `Gilgamesh (Caster)`.
+
+Delivered: `data/default-user/worlds/Fate Grand Order RPG (Rebuilt).json`, 1,580,708 bytes — 340
+entries / 1,259,858 characters / 927 keys, one constant, position 4 at depth 10, stamp
+`78c5f14c42a2617e`, install read-back `problems: []`, and every entry body proven to be a substring
+of the capture. The constant is the one field the builder does not decide: `buildLorebook` hardcodes
+`constant: false`, so `Grail War Rules` is marked after assembly and the stamp does not record it.
 
 ## Author keys (P4)
 
@@ -178,12 +201,20 @@ author writes the variants they expect to trigger on:
 
 The store is keyed by normalised title, so it is a *library*, not a per-book artifact: a second
 card by the same author that shares the servant sheets picks the keys up unchanged. Measured on
-the two Fate books: the Fate store matches **12 of Grand Order's 27 entries by name** (the shared
-Grail War rules entry plus eleven Servants).
+the two Fate books: the declared-keyword store matches **12 of the Grand Order sample's 27 entries
+by name** (the shared Grail War rules entry plus eleven Servants).
 
 | Store | Names | Keys | Sheets with declared keywords |
 | --- | --- | --- | --- |
-| Fate Limitless + Grand Order | 322 | 383 | 9 |
+| Fate Limitless + Grand Order (declared `- Keywords:`) | 322 | 383 | 9 |
+| Grand Order (author's published list) | 336 | 1,077 | — (333 rows) |
+
+The published list is the better source on this card: only 9 sheets declare keywords, but every row
+of the list carries them. Passed to the rebuild as the author store, it gave **280 of 340 entries**
+the author's own keys. Two alias rules were needed and both only fill gaps, never overwrite a row:
+the same spirit written with and without hyphens (`Tamamo no Mae` in the list, `Tamamo-no-Mae` in
+the sheet), and a row qualified only by a parenthetical (`Solomon (True)` → `Solomon`). A parser
+must stop at the first `]` of a row: the greedy version swallowed a `]; [NEW]` tail into a key.
 
 Harvesting also descends into containers: a `[Name: Kiara Sessyoin` row with its own Keywords line
 becomes `kiara sessyoin => [Kiara Sessyoin, Dr. Kiara, Therapist Kiara]`, so when the review splits

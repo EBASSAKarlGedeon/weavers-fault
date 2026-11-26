@@ -303,6 +303,57 @@ verifier (`lorebook-verify.js`) then blocks the book on two real duplicate title
 (two manifestations) and Clock Tower (two topics) — both of which were resolved by hand in the
 shipped book as **Gilgamesh (Caster)** and **Clock Tower (Wandering Sea)**.
 
+## 2i. The full coverage pass on the Grand Order card (56 probes)
+
+The first Grand Order capture (139 blocks, 286,547 chars) was a sample, exactly like Fate's first:
+the author's shared "Servant List" books inject only the sheets the message's keywords name, so a
+single probe returns the dozen servants the card text mentions. The recipe from §2d was run again,
+this time driven by the author's **published list** instead of a hand-written roster:
+
+| Batch | Probes | Trigger | Added blocks per probe |
+| --- | --- | --- | --- |
+| Servant rows, 8 per probe | 42 | row name + its published keywords | 5–42 (median 16) |
+| Extra Singularities text | 1 | the card's own section headings | 21 |
+| Card lore (duplicates of the sample) | 3 | the original probe text | 0 |
+| Missing rows found by coverage check, 4 per probe | 9 | the 35 rows no sheet matched | 0 ×8, 9 ×1 |
+| Every absent name + spelling variants | 1 | da Vinci, Attila, Kiara, Sitonai, … | 0 |
+
+| Measure | Sample capture | Full pass |
+| --- | --- | --- |
+| Blank-line blocks | 139 | **956** |
+| Characters | 286,547 | **1,260,532** |
+| Servant sheets (`- Servant Name:`) | 12 | **321** |
+| Probe wall time | 14 s | 15–17 s per probe |
+| Account restored per probe | yes | yes, 56 of 56 |
+
+Coverage against the author's list: 296 of 333 published rows matched a captured sheet. Of the 37
+left, 16 are names that occur inside another sheet (aliases such as "Altera", "Achilles", "Julius
+Caesar"), and the 19 genuinely absent ones ("Sessyoin Kiara", "Leonardo da Vinci", "Paracelsus")
+stayed absent when probed by every spelling variant — the card simply does not attach those
+sheets. The union is therefore complete for this card, not complete for the author's list.
+
+**Saturation is visible in the tail, not in the middle.** The last six servant probes of the main
+pass added 18, 19, 6, 18, 29 and 8 blocks; the nine missing-row probes added nothing eight times,
+and the variant probe added nothing at all. Three consecutive empty probes were the stop rule
+already implemented in the driver.
+
+**A killed probe leaves the account dirty.** Two probe runs were force-killed mid-capture (an agent
+side timeout, not a site failure). Each left `janitorAccountStatePath` holding a snapshot with
+`phase: 'capturing'`, the throwaway preset selected and a chat open, which is exactly the state the
+restore action exists for: `restoreJanitorAccount(snapshot, {presetId})` reported
+`restored: true, diff: []`, the leftover chat was deleted first (HTTP 200), and the state file was
+cleared. Rule: before resuming a pass, read the state file; while it is not `null`, the next capture
+must start with a restore, never with a probe.
+
+**The key source for this card is the list, not the sheets.** Only 9 sheets in the union declare a
+`- Keywords:` line, but every row of the published list carries its keywords. Parsing the list
+(336 names, 1,077 keys) and passing it to the rebuild as the author store gave 280 of the 340 built
+entries the author's own keys; the 60 without one are the structural containers (staff list, Team A,
+the enemies entry, seven Singularity NPC containers, the Prologue), the rules entry, and the
+GO-only characters the list does not name. A greedy `\[(.+)\]` capture of the
+list swallowed the `]; [NEW]` tail of a row into a key on the first attempt — the parser must stop
+at the first `]`.
+
 ## 3. The defect this exposed in our own counter
 
 **M10 — `closedLoreEntries` over-counts whenever an entry contains a blank line.** The `BB` region

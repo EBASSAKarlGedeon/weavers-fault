@@ -427,6 +427,12 @@ Arthur, Merlin, Koyanskaya and Raikou are gone. `Goetia` remains a 13-sheet cont
 Solomon, Lev Lainur Flauros, Richard I, Zenobia, Thor, …) because that is what it is — a
 compact-profile list whose first row gives it its title, not a weld.
 
+Two more findings from the same read, both left verbatim: `Lev Lainur` carries the author's one
+unbalanced macro — `{{user}]` where `}}` was meant (27 `{{` against 26 `}}`, the only such line in
+the book) — and the author spells **Nitocris** as `Nitrocris` throughout, so the book has
+`Nitrocris`, `Nitrocris (Summer)` and `Nitrocris Alter` and no `Nitocris` entry. Both are the card's
+text, not our transcription; the verifier reports the macro as a warning rather than rewriting it.
+
 ## 3. The defect this exposed in our own counter
 
 **M10 — `closedLoreEntries` over-counts whenever an entry contains a blank line.** The `BB` region

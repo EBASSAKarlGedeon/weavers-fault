@@ -1173,6 +1173,30 @@ every candidate, and the `capture macro wiring` guard fails if the capture stops
 `tests/vault/janitor.test.js` ("janitorAccountNames") pin the two halves. Cards imported before this
 fix keep their baked name until they are captured again.
 
+## #55 Imported cards kept the 96×144 thumbnail for NPC avatars and world covers
+
+**Symptom.** A character card imported through the Loreweaver page's *Cards → NPCs* arrived with a
+pixelated portrait, and the same card imported with *Add as world* got a blurry cover — while
+community worlds and hand-made NPCs looked crisp. Nothing about the source art was wrong.
+
+**Measured cause.** `loreweaver-import.js` had a single helper, `cardThumbUrl()`, pointing at
+`/thumbnail?type=avatar&file=…`, and used it for the stored NPC avatar and — sent through
+`toCoverDataUrl()` — for the world cover, upscaling the result to 1024px. The thumbnail endpoint
+renders 96×144 by default (`thumbnails.dimensions.avatar: [96, 144]` in `config.yaml`). Measured on
+one card: `/characters/<file>` served a 464,460-byte PNG; the thumbnail was a 9,415-byte, 96×144
+image — so the world cover was a ~7× upscale of a 9 KB thumbnail.
+
+**Rule.** Stored art always comes from the card's own file (`/characters/<avatar>`); `/thumbnail` is
+for list tiles only (the 52px import row keeps it). Keep the engine's cover geometry — 1024px max
+side (`COVER_MAX_DIM`) — because that is the size the Worlds gallery and the community upload use,
+not a per-import limiter. Existing NPCs pick the fix up through the import's Update path (it
+rewrites linked NPCs from the card); an existing imported world keeps its old cover until the cover
+is replaced in the World Editor, since *Add as world* always creates a new world.
+
+**Check.** `tests/rpg/import-image-quality.test.js` fails if `buildNpcFromCard` or
+`importCardAsWorld` routes stored art back through `cardThumbUrl`, and asserts the list tile still
+uses it.
+
 ## #55 The Singularity settings welded themselves to the servant sheet in front of them
 
 **Symptom.** The Grand Order book's largest entry was **Arthur Pendragon, 72,946 chars** — 21% of
@@ -1200,6 +1224,38 @@ scene, ≈3.4k chars) stays with Lev, and is recorded as such rather than cut on
 **Check.** `tests/vault/lorebook-segment.test.js` — "a '◉ Information:' block with a Codename opens
 the Singularity setting" (three entries, `rule: 'singularity-setting'`, body kept whole), "…without
 a Codename is a section, not an entry", and `codenameAfter` strips the brackets and refuses to read
-past a blank line. The shipped book reads back 349 entries / 1,259,841 chars / 936 keys with
-`Final Singularity: The Grand Temple of Time: Solomon` as its own entry.
+past a blank line. The book read back 349 entries / 1,259,841 chars / 936 keys with
+`Final Singularity: The Grand Temple of Time: Solomon` as its own entry (superseded by #56:
+355 / 1,259,829 / 950).
+
+## #56 Six servants had no entry because their sheets start mid-field
+
+**Symptom.** The full pass over the Grand Order book found six characters from the card's own servant
+list whose lore had no entry of its own: **Paracelsus von Hohenheim** and **Li Shuwen** (inside
+Arthur Pendragon), **Tamamo Cat** (inside Koyanskaya of Darkness), **Leonardo da Vinci** and
+**Altera** (inside Merlin), and **Ushiwakamaru** (inside Minamoto-no-Raikou). Each author key existed
+in the card's list but was attached to nothing, so asking about them injected the host's whole sheet.
+
+**Measured cause.** Their bodies are in the capture, but with no `- Servant Name:` line: the text
+opens on `- Height/Weight: 183cm, 65kg`, `- Photon Ray: …`, or `- Alignment: …` after the previous
+servant's Noble Phantasm closed. Measured on the 956-block union: of 369 `- Spirit Origin:` lines,
+exactly one follows a closed sheet with no name line (Da Vinci's), and the same scan flags the five
+other fragments; all six names are rows in the author's 333-row list, and none of those rows matched
+a title. A split was not guessed: each fragment starts at a blank line after a `]>` close, and the
+author's list supplies both the title and the keys. Before: retained inside the host (Paracelsus 446
+chars + Li Shuwen 569 inside Arthur's 3,604; Tamamo Cat 1,298 inside Koyanskaya's 8,169; Da Vinci 968
++ Altera 999 inside Merlin's 4,971; Ushiwakamaru 1,151 inside Raikou's 5,157).
+
+**Rule.** Format cannot open an entry with no name line, so a boundary that only a reviewer can see
+gets an **explicit offset**: `splits: [{ entry, at, title }]` in the review decisions — `at` is an
+offset into the entry body, `title` is the author's own name (it has no header to derive from). The
+halves stay verbatim slices, so coverage still proves every character belongs to exactly one entry,
+and the host keeps its own text. Explicit splits do not invent a role: the piece is `unknown`, not
+`sheet`, until something proves otherwise.
+
+**Check.** `tests/vault/lorebook-review.test.js` — "splits a headerless fragment off and titles it
+from the author list", "two offsets carve three entries, in source order", the three rejection
+cases (no candidate/offset, empty half, non-integer offset), and the verifier accepting the halves as
+verbatim and adjacent. The shipped book reads back **355 entries / 1,259,829 chars / 950 keys** with
+0 duplicate titles and every entry a substring of the capture.
 

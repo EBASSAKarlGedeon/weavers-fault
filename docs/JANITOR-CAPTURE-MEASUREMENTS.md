@@ -348,8 +348,8 @@ must start with a restore, never with a probe.
 
 **The key source for this card is the list, not the sheets.** Only 9 sheets in the union declare a
 `- Keywords:` line, but every row of the published list carries its keywords. Parsing the list
-(336 names, 1,077 keys) and passing it to the rebuild as the author store gave 280 of the 349 built
-entries the author's own keys; the 69 without one are the nine Singularity settings, the structural containers (staff list, Team A,
+(336 names, 1,077 keys) and passing it to the rebuild as the author store gave 286 of the 355 built
+entries the author's own keys (280 of 349 before the six fragment splits of §2k); the 69 without one are the nine Singularity settings, the structural containers (staff list, Team A,
 the enemies entry, seven Singularity NPC containers, the Prologue), the rules entry, and the
 GO-only characters the list does not name. A greedy `\[(.+)\]` capture of the
 list swallowed the `]; [NEW]` tail of a row into a key on the first attempt — the parser must stop
@@ -386,6 +386,46 @@ because it has no marker at all — the capture concatenates it straight after h
 first `◉ Information:` is what finally proves a boundary. Splitting earlier than the proof would be
 a guess. The scene reads correctly in context; the only cost is that searching for a line of it
 lands on Lev.
+
+## 2k. The full entry-by-entry pass: six servants that had no entry
+
+The 349 installed entries were read one by one — title, length, first line, every name line, every
+Noble Phantasm, and the text after each sheet's close — to find boundaries the gates could only warn
+about. The pass found **six characters from the author's own 333-row list whose lore had no entry of
+its own**, all of them welded to the tail of another servant's sheet:
+
+| Fragment | Trailing | Host before | Host after | Author keys that matched nothing |
+| --- | --- | --- | --- | --- |
+| Paracelsus von Hohenheim | `- Height/Weight: 183cm, 65kg` | Arthur Pendragon 3,604 | **2,585** | `Paracelsus von Hohenheim, Paracelsus` |
+| Li Shuwen | `- Height/Weight: 166cm, 58kg` | (same entry) | — | `Li Shuwen, Old Li` |
+| Tamamo Cat | `- Height/Weight: 160cm, 52kg` | Koyanskaya of Darkness 8,169 | **6,869** | `Tamamo Cat` |
+| Leonardo da Vinci | `- Spirit Origin: "The omnipotent…` | Merlin 4,971 | **3,000** | `Leonardo da Vinci, Da Vinci` |
+| Altera | `- Photon Ray: "The Sword of Mars…` | (same entry) | — | `Altera, Attila the Hun, Attila` |
+| Ushiwakamaru | `- Alignment: Chaotic-Balanced` | Minamoto-no-Raikou 5,157 | **4,004** | `Ushiwakamaru, Minamoto no Yoshitsune, Usmidori, Yoshitsune` |
+
+**Measured, not guessed.** Of the 369 `- Spirit Origin:` lines in the union, exactly one follows a
+closed sheet with no name line (Da Vinci's). The wider scan — every sheet field that follows a `]>`
+close without a new `- Name:`/`- Servant Name:` in between — returns 59 lines: these six fragments,
+Demeter's second (Erinys) form and Morgan's second personality (both real two-form sheets), and the
+staff/NPC containers whose rows are `- Name:` lines inside an authored list. The six fragments each
+begin at a blank line after the host's Noble Phantasm closed; no headerless text was ever split on a
+hunch.
+
+**Why they are their own entries, not a tail of the host.** Every one of the six is a row in the
+author's published list, with its own keywords, and before the split not one of those keys appeared
+in any entry. Their bodies are about a different character than the sheet above them (Li Shuwen's
+`No Second Strike`, Altera's `Photon Ray`, Ushiwakamaru's `Usumidori` and `Dan-No-Ura`). The card's
+own structure shows the same pattern without ambiguity elsewhere: the compact `- Name:` profiles
+inside the Singularity containers are a different text from the same character's full `- Servant
+Name:` sheet (Zenobia appears in the First Singularity NPCs, in the `Goetia` container and as her own
+6,552-char sheet), so a name can legitimately appear in more than one shape. The fragments are the
+shape where the author's entry has no head.
+
+After the split the book reads 355 entries / 1,259,829 chars / 950 keys, the four hosts keep their
+own text only, the six now carry the author's keys, and the `multiple-sheet-blocks` warnings for
+Arthur, Merlin, Koyanskaya and Raikou are gone. `Goetia` remains a 13-sheet container (Goetia,
+Solomon, Lev Lainur Flauros, Richard I, Zenobia, Thor, …) because that is what it is — a
+compact-profile list whose first row gives it its title, not a weld.
 
 ## 3. The defect this exposed in our own counter
 

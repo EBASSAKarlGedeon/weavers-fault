@@ -178,11 +178,17 @@ was not `ok` can only become one by proving it:
 
 | Grand Order (full pass) | before review | after review |
 | --- | --- | --- |
-| Entries | 338 | **349** |
-| Characters | 1,259,863 | 1,259,841 (22 separators) |
+| Entries | 338 | **355** |
+| Characters | 1,259,863 | 1,259,829 (34 separators) |
 | Containers | 20 | 20 |
-| Review actions | — | 11 splits + 15 renames |
+| Review actions | — | 17 splits + 15 renames |
 | Gate | 5 duplicate titles | **ok** |
+
+`decisions.json` carries `renames`, `splits` and `merges`. A split is either `{ "entry": 4,
+"candidate": 0 }` — a boundary the page offered at a line — or `{ "entry": 5, "at": 3002,
+"title": "Leonardo da Vinci" }` for a boundary only a reader can see, e.g. a sheet that starts on
+`- Height/Weight:` after the previous Noble Phantasm closed. The explicit form carries its own title
+because a headerless half has nothing to derive one from, and it never invents a role.
 
 The splits are the same structural ones the sample promised: `[Additional Staff List]:`,
 `- [Team A]:`, `[Enemies Will ONLY Appear in their proper Singularities]:`, one NPC container per
@@ -194,9 +200,19 @@ the rules text became **Grail War Rules**, and the nine settings entries took th
 parenthesised qualifier and nothing else, the same trick the Fate book needed for
 `Gilgamesh (Caster)`.
 
-Delivered: `data/default-user/worlds/Fate Grand Order RPG (Rebuilt).json`, 1,584,438 bytes — 349
-entries / 1,259,841 characters / 936 keys, one constant, position 4 at depth 10, stamp
-`78c5f14c42a2617e`, review fingerprint `721554961717b3f0`, install read-back `problems: []`, and
+A second, entry-by-entry pass over the shipped 349 entries found a boundary the gates can only
+flag: six servants from the author's own list whose bodies begin mid-sheet, with no name line to
+open on — **Paracelsus von Hohenheim** and **Li Shuwen** inside Arthur Pendragon, **Tamamo Cat**
+inside Koyanskaya of Darkness, **Leonardo da Vinci** and **Altera** inside Merlin, **Ushiwakamaru**
+inside Minamoto-no-Raikou. Their author keys existed but matched no entry. They are not guessed
+splits: each starts at a blank line after the host's Noble Phantasm closed, and the author's list
+supplies the title and keys. Those six use an explicit offset instead of a candidate —
+`{ "entry": 5, "at": 3002, "title": "Leonardo da Vinci" }` — which is what took the book from
+349 to 355 entries (PITFALLS #56; measurements in `JANITOR-CAPTURE-MEASUREMENTS.md` §2k).
+
+Delivered: `data/default-user/worlds/Fate Grand Order RPG (Rebuilt).json`, 1,589,718 bytes — 355
+entries / 1,259,829 characters / 950 keys, one constant, position 4 at depth 10, stamp
+`78c5f14c42a2617e`, review fingerprint `f57e1d6682f52dce`, install read-back `problems: []`, and
 every entry body proven to be a substring of the capture. The constant is the one field the builder does not decide: `buildLorebook` hardcodes
 `constant: false`, so `Grail War Rules` is marked after assembly and the stamp does not record it.
 

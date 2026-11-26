@@ -29,9 +29,16 @@ function titleForSplit(content, fallback) {
 /**
  * decisions: {
  *   renames: { "3": "New title" },
- *   splits:  [{ entry: 3, candidate: 0 }],   // candidate index from entry.candidates
+ *   splits:  [
+ *     { entry: 3, candidate: 0 },            // candidate index from entry.candidates
+ *     { entry: 5, at: 3020, title: 'Name' }, // explicit offset, for a headerless fragment
+ *   ],
  *   merges:  [4]                             // entry 4 joins the entry above it
  * }
+ *
+ * An explicit offset exists because a captured sheet can end and another servant's fields
+ * can follow with no name line: the segmenter cannot prove a boundary there, but a reviewer
+ * can, and the half needs the author's title because it has no header of its own.
  */
 export function applyReview({ entries, decisions = {} }) {
     const renames = decisions.renames || {};
@@ -63,7 +70,7 @@ export function applyReview({ entries, decisions = {} }) {
     for (const split of splits) {
         const index = Number(split.entry);
         if (!byEntry.has(index)) byEntry.set(index, []);
-        byEntry.get(index).push(Number(split.candidate));
+        byEntry.get(index).push(split);
     }
 
     const output = [];
@@ -74,32 +81,49 @@ export function applyReview({ entries, decisions = {} }) {
             return;
         }
         const cuts = [];
-        for (const candidateIndex of wanted) {
-            const candidate = entry.candidates[candidateIndex];
-            if (!candidate) {
-                problems.push('entry ' + index + ': no candidate ' + candidateIndex);
+        for (const split of wanted) {
+            let at = null;
+            let kind = split.kind || 'manual';
+            if (split.candidate !== undefined && split.candidate !== null) {
+                const candidateIndex = Number(split.candidate);
+                const candidate = entry.candidates[candidateIndex];
+                if (!candidate) {
+                    problems.push('entry ' + index + ': no candidate ' + candidateIndex);
+                    continue;
+                }
+                at = offsetOfLine(entry.content, candidate.line);
+                kind = candidate.kind;
+            } else if (split.at !== undefined && split.at !== null) {
+                at = Number(split.at);
+                if (!Number.isInteger(at)) {
+                    problems.push('entry ' + index + ': split offset ' + split.at + ' is not an integer');
+                    continue;
+                }
+            } else {
+                problems.push('entry ' + index + ': a split needs a candidate or an at offset');
                 continue;
             }
-            const at = offsetOfLine(entry.content, candidate.line);
             if (at <= 0 || at >= entry.content.length) {
-                problems.push('entry ' + index + ': split at line ' + candidate.line + ' would empty a half');
+                problems.push('entry ' + index + ': split at ' + at + ' would empty a half');
                 continue;
             }
-            cuts.push({ at, kind: candidate.kind });
+            cuts.push({ at, kind, title: split.title ? String(split.title).trim() : '' });
         }
         cuts.sort((a, b) => a.at - b.at);
-        // A cut's kind belongs to the piece that STARTS at it, not the one it ends.
+        // A cut's kind and title belong to the piece that STARTS at it, not the one it ends.
         const pieces = [];
         let cursor = 0;
         let startKind = null;
+        let startTitle = '';
         for (const cut of cuts) {
             if (cut.at > cursor) {
-                pieces.push({ from: cursor, to: cut.at, kind: startKind });
+                pieces.push({ from: cursor, to: cut.at, kind: startKind, title: startTitle });
                 cursor = cut.at;
                 startKind = cut.kind;
+                startTitle = cut.title;
             }
         }
-        pieces.push({ from: cursor, to: entry.content.length, kind: startKind });
+        pieces.push({ from: cursor, to: entry.content.length, kind: startKind, title: startTitle });
 
         pieces.forEach((piece, position) => {
             const content = trimEntry(entry.content.slice(piece.from, piece.to));
@@ -109,7 +133,7 @@ export function applyReview({ entries, decisions = {} }) {
                 output.push({ ...entry, content, start, end: start + content.length, candidates: [], flags: [] });
                 return;
             }
-            const title = titleForSplit(content, entry.title + ' (continued)');
+            const title = piece.title || titleForSplit(content, entry.title + ' (continued)');
             output.push({
                 index,
                 title,

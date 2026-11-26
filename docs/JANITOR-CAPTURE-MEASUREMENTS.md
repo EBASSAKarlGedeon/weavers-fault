@@ -285,7 +285,8 @@ Legitimate multi-form entries stay whole: Dioscuri (Castor + Pollux), Trung Sist
 
 **Macros:** the union carried no `Hiro` at all; the captured description had two, because the site
 substitutes `{{user}}` with the account's persona name at render time. Both were restored to
-`{{user}}` so the text can be reused as a card.
+`{{user}}` so the text can be reused as a card. Restoring is automatic since PITFALLS #54: the
+capture reads the account's names from `/hampter/profiles/mine` and swaps every candidate back.
 
 
 ## 2h. The segmenter that came out of §2g
@@ -347,12 +348,44 @@ must start with a restore, never with a probe.
 
 **The key source for this card is the list, not the sheets.** Only 9 sheets in the union declare a
 `- Keywords:` line, but every row of the published list carries its keywords. Parsing the list
-(336 names, 1,077 keys) and passing it to the rebuild as the author store gave 280 of the 340 built
-entries the author's own keys; the 60 without one are the structural containers (staff list, Team A,
+(336 names, 1,077 keys) and passing it to the rebuild as the author store gave 280 of the 349 built
+entries the author's own keys; the 69 without one are the nine Singularity settings, the structural containers (staff list, Team A,
 the enemies entry, seven Singularity NPC containers, the Prologue), the rules entry, and the
 GO-only characters the list does not name. A greedy `\[(.+)\]` capture of the
 list swallowed the `]; [NEW]` tail of a row into a key on the first attempt — the parser must stop
 at the first `]`.
+
+## 2j. The Singularity settings, and why there is no eighth
+
+The card's `[Fate/Grand Order - RPG | Singularities]` book holds **nine** settings blocks: the
+prologue (Fuyuki), the seven Singularities, and the final one (the Grand Temple of Time: Solomon).
+Two probes asked for anything beyond that — `Eighth Singularity, 8th Singularity, Singularity VIII,
+Singularity 8, Final Singularity, … Solomon, Lostbelt, Epic of Remnant, Pseudo-Singularity, Salem,
+Shimousa, Agartha, Shinjuku, Heian-kyo`, and then the Extra Singularities book's own description
+(`Extra Singularities, Extra Singularity, Free Scenario, … already known Singularities`). Both
+returned the 139-block base region byte for byte (`added: 0`), so there is no eighth block to find
+— the seventh is `Æsir Götterdämmerung` and the next is the final Singularity.
+
+**They arrive welded to the servant sheet in front of them.** Each settings block opens with a bare
+`◉ Information:` line and names itself on the next line (`Codename: [Flame Contaminated City:
+Fuyuki]`, `- Codename: Æsir Götterdämmerung`) — a form the Fate-derived opener table did not know,
+so every block was read as the continuation of whatever preceded it in the assembled prompt. The
+first rebuild showed the damage plainly: **Arthur Pendragon, 72,946 chars**, held all eight
+non-prologue settings, and `Codename: The Grand Temple of Time: Solomon` could only be found inside
+a servant's entry; the prologue's settings sat at the end of **Lev Lainur** (25,857 chars).
+
+| Measure | before the opener | after it |
+| --- | --- | --- |
+| Arthur Pendragon | 72,946 chars (21% of the book) | **3,604** |
+| Lev Lainur | 25,857 chars | **12,794** |
+| Entries | 340 | **349** |
+| Singularity setting entries | 0 | **9** (7,007–13,829 chars each) |
+
+One fragment stays where it landed: the Chaldea opening scene (≈3.4k chars) still trails Lev,
+because it has no marker at all — the capture concatenates it straight after his sheet, and the
+first `◉ Information:` is what finally proves a boundary. Splitting earlier than the proof would be
+a guess. The scene reads correctly in context; the only cost is that searching for a line of it
+lands on Lev.
 
 ## 3. The defect this exposed in our own counter
 

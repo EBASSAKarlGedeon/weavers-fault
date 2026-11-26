@@ -15,7 +15,7 @@ Code:
 ## Why a table of openers instead of a heuristic
 
 The Fate Limitless capture (1,020,901 chars, 778 blocks) contains ten forms that actually start
-an entry:
+an entry; the Grand Order capture added a twelfth (the Singularity settings, below):
 
 | Rule | Line | Role |
 | --- | --- | --- |
@@ -29,12 +29,21 @@ an entry:
 | `location-images` | `[System Inclusion]: … display the image of a location…` | container |
 | `holy-church` | `[System]: This Entry contains information regarding the Holy Church…` | container |
 | `concepts` | `[System]: This Entry contains information regarding concepts…` | container |
+| `singularity-setting` | `◉ Information:` **with a `Codename:` line within five lines** (Grand Order) | container |
 
 Everything else that looks like a header is a section and stays inside its entry:
 `[Example Dialogues]:` (39×), `[Riding A+]:`, `[Extra Lore]`, `[Abilities]`, `[System]:` notes,
 `[NOTE: …]`, `[Concept #N]` (N ≥ 2), `[---]`. A `- Name:` after `---`, `###` or `<[Name]>:` is a
 container row, not an entry — that distinction is what keeps Present Characters (14,003 chars, six
 sheets) in one piece.
+
+Two forms made no sense to match line-by-line, because the identifying field is on the *next* line:
+the Grand Order Singularity settings open with a bare `◉ Information:` and name the Singularity as
+`Codename: [Flame Contaminated City: Fuyuki]` (or `- Codename: Æsir Götterdämmerung`).
+`codenameAfter(lines, i)` reads at most five lines ahead and stops at a blank one; if no codename
+follows, the head is a section of whatever entry it sits in, so nothing is guessed. Without that
+opener the author's whole Singularities book arrives as the tail of the servant sheet that happened
+to precede it (`PITFALLS.md` #55).
 
 ## What the segmenter reports
 
@@ -145,9 +154,10 @@ Three empty probes in a row ended the pass.
 | --- | --- | --- |
 | Capture blocks | 139 | **956** |
 | Characters | 286,547 | **1,260,532** |
-| Deterministic entries | 16 | **329** |
+| Deterministic entries | 16 | **338** |
 | Servant sheets | 15 | **321** |
-| Containers | 0 | **11** |
+| Containers | 0 | **9** |
+| Singularity settings | 1 | **9** (prologue, seven Singularities, the final one) |
 
 
 ## Review pass (P3)
@@ -168,24 +178,26 @@ was not `ok` can only become one by proving it:
 
 | Grand Order (full pass) | before review | after review |
 | --- | --- | --- |
-| Entries | 329 | **340** |
-| Characters | 1,259,880 | 1,259,858 (22 separators) |
-| Containers | 11 | 11 |
-| Review actions | — | 11 splits + 6 renames |
+| Entries | 338 | **349** |
+| Characters | 1,259,863 | 1,259,841 (22 separators) |
+| Containers | 20 | 20 |
+| Review actions | — | 11 splits + 15 renames |
 | Gate | 5 duplicate titles | **ok** |
 
 The splits are the same structural ones the sample promised: `[Additional Staff List]:`,
 `- [Team A]:`, `[Enemies Will ONLY Appear in their proper Singularities]:`, one NPC container per
 Singularity, and the Prologue. Five duplicate titles needed their qualifier — **Goetia (Servant)**,
 **Medusa (Servant)**, **Dom Pedro I (Servant)**, **Gilgamesh (Servant)**, **Lancelot (Servant)** —
-and the rules text became **Grail War Rules**. Bodies stay verbatim, so the title gate accepts a
+the rules text became **Grail War Rules**, and the nine settings entries took their ordinal names
+(`Prologue | Flame Contaminated City: Fuyuki`, `First Singularity: 'City of a Thousand and One Lies'`,
+…, `Final Singularity: The Grand Temple of Time: Solomon`). Bodies stay verbatim, so the title gate accepts a
 parenthesised qualifier and nothing else, the same trick the Fate book needed for
 `Gilgamesh (Caster)`.
 
-Delivered: `data/default-user/worlds/Fate Grand Order RPG (Rebuilt).json`, 1,580,708 bytes — 340
-entries / 1,259,858 characters / 927 keys, one constant, position 4 at depth 10, stamp
-`78c5f14c42a2617e`, install read-back `problems: []`, and every entry body proven to be a substring
-of the capture. The constant is the one field the builder does not decide: `buildLorebook` hardcodes
+Delivered: `data/default-user/worlds/Fate Grand Order RPG (Rebuilt).json`, 1,584,438 bytes — 349
+entries / 1,259,841 characters / 936 keys, one constant, position 4 at depth 10, stamp
+`78c5f14c42a2617e`, review fingerprint `721554961717b3f0`, install read-back `problems: []`, and
+every entry body proven to be a substring of the capture. The constant is the one field the builder does not decide: `buildLorebook` hardcodes
 `constant: false`, so `Grail War Rules` is marked after assembly and the stamp does not record it.
 
 ## Author keys (P4)

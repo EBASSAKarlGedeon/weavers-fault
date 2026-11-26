@@ -1136,3 +1136,70 @@ is the kind of the cut it *starts* at. Never rebuild one half from the other.
 **Check** — `tests/vault/lorebook-review.test.js` asserts both halves are exactly
 `TEXT.slice(start, end)`, that only whitespace separates them, and that the piece starting at a
 `bracket-header` cut carries `role: 'container'`.
+
+## #54 The Janitor capture wrote the account's persona name into the card instead of `{{user}}`
+
+**Symptom.** A recovered closed JanitorAI card arrived with the owner's own persona name baked into
+the prose — description, scenario, first message and lorebook entries all said "Hiro" where the
+card's definition (and every other client's copy) shows `{{user}}`. Counts and character totals
+looked right, so nothing flagged it; the card simply talked to one persona and to every other user
+by that stranger's name.
+
+**Measured cause.** JanitorAI expands `{{user}}` and `{{char}}` on its server while it assembles the
+`/generateAlpha` prompt, and the capture scrapes that assembled prompt — so by the time the text
+reaches us every macro is a literal name. `restoreMacros()` in `weavers-vault-janitor-separate.js`
+already restores both (ported from Glaze, which passes `capture.bakedUserName`), but
+`captureJanitorCard` called it with `{ charNames }` only: the user name was never supplied. The
+module header claimed the account's display names were swapped back as macros; no code ever read
+them. Glaze's `{{user}}`-named persona trick is not available here (`/hampter/personas` answers 404,
+measured 2026-11-24), which is exactly the case where the site bakes the account's *own* persona
+name.
+
+**Rule.** Every captured text field — card, scenario, example dialogues, greetings, lorebook text —
+passes through one restorer built from **both** name sets: the character name(s) from the
+`<…'s Persona>` tag and the account name(s) from `GET /hampter/profiles/mine`, read *before* the
+first account mutation. Pass **all** profile candidates (display name *and* handle; one measured
+account had `name: ''` with only `user_name`), swap longest-first, and keep the three-character
+floor. (A persona explicitly selected on the site is not part of this payload; Glaze read the
+*active* persona name from the page instead. That case is unmeasured here — if a card still keeps a
+literal name, it is the first suspect.) A failed profile read is logged and the capture continues — the account has already been
+mutated by then, and a card with a literal name is better than throwing that work away — but the
+warning names the consequence so a re-capture is the obvious next step.
+
+**Check.** `tests/vault/janitor-trigger.test.js`: `janitorMacroRestorer` restores both macros and
+every candidate, and the `capture macro wiring` guard fails if the capture stops reading
+`/hampter/profiles/mine` or stops building the restorer from `{ charNames, userNames }`.
+`tests/vault/janitor-separate.test.js` ("every candidate user name is swapped, longest first") and
+`tests/vault/janitor.test.js` ("janitorAccountNames") pin the two halves. Cards imported before this
+fix keep their baked name until they are captured again.
+
+## #55 The Singularity settings welded themselves to the servant sheet in front of them
+
+**Symptom.** The Grand Order book's largest entry was **Arthur Pendragon, 72,946 chars** — 21% of
+the whole book, while his sheet is 3,604 — and the prologue's settings lived at the end of **Lev
+Lainur**. The card's nine Singularity settings (Information, Lore, Objective, Story Points, Enemies,
+Locations) had no entries of their own: `Codename: The Grand Temple of Time: Solomon` could only be
+found *inside* a servant's entry, so asking for the final Singularity returned a wall of Arthur.
+
+**Measured cause.** Each settings block opens with a bare `◉ Information:` line and names itself on
+the following line — `Codename: [Flame Contaminated City: Fuyuki]` for the first six, `- Codename:
+Æsir Götterdämmerung` / `- Codename: The Grand Temple of Time: Solomon` for the last two. The opener
+table was measured on the Fate books, where `◉` does not occur, so the block matched nothing and the
+segmenter treated it as a section of whatever came before it in the assembled prompt. Measured on
+the 956-block union: exactly nine `◉ Information:` heads, each followed within one line by a
+`Codename:` line, none of them inside a sheet. After the opener: entries 340 → **349**, Arthur
+72,946 → **3,604**, Lev 25,857 → **12,794**, nine new entries of 7,007–13,829 chars.
+
+**Rule.** An opener may need a lookahead: the field that proves the boundary can be on the next
+line. `codenameAfter(lines, i)` scans at most five lines, stops at a blank one, and returns null
+when no codename follows — a `◉ Information:` without one is a section, so nothing is guessed. The
+rule is in the opener table as `singularity-setting` (role container) and its title is the authored
+codename, not a truncation of prose. The one fragment that has no marker at all (the Chaldea opening
+scene, ≈3.4k chars) stays with Lev, and is recorded as such rather than cut on a hunch.
+
+**Check.** `tests/vault/lorebook-segment.test.js` — "a '◉ Information:' block with a Codename opens
+the Singularity setting" (three entries, `rule: 'singularity-setting'`, body kept whole), "…without
+a Codename is a section, not an entry", and `codenameAfter` strips the brackets and refuses to read
+past a blank line. The shipped book reads back 349 entries / 1,259,841 chars / 936 keys with
+`Final Singularity: The Grand Temple of Time: Solomon` as its own entry.
+

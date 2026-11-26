@@ -89,6 +89,25 @@ export const OPENERS = [
         title: () => 'Concepts',
     },
 ];
+/**
+ * The author's Singularity settings open with a bare "◉ Information:" line and name the
+ * Singularity on the line after it ("Codename: [Flame Contaminated City: Fuyuki]").
+ * Measured on the Grand Order capture: nine such blocks, none of them inside a sheet.
+ */
+export const SETTING_HEAD_PATTERN = /^◉\s*Information:\s*$/;
+export const CODENAME_PATTERN = /^-?\s*Codename:\s*(.+?);?\s*$/;
+
+/** The codename that follows a setting head, or null when the block is not a setting. */
+export function codenameAfter(lines, index) {
+    for (let i = index + 1; i < Math.min(lines.length, index + 6); i += 1) {
+        const line = lines[i].trim();
+        if (!line) return null;
+        const match = CODENAME_PATTERN.exec(line);
+        if (match) return cleanTitle(match[1].replace(/^\[|\]$/g, ''));
+    }
+    return null;
+}
+
 /** A bracketed heading that is always inside an entry, never a new one. */
 export const SECTION_PATTERN = /^\[[^\]\n]{0,90}\]:?/;
 
@@ -170,7 +189,11 @@ export function segmentLorebook(text) {
         const line = lines[i];
         if (!line.trim()) continue;
         const blankBefore = i > 0 && lines[i - 1].trim() === '';
-        const hit = matchOpener(line, blankBefore);
+        let hit = matchOpener(line, blankBefore);
+        if (!hit && SETTING_HEAD_PATTERN.test(line.trim())) {
+            const codename = codenameAfter(lines, i);
+            if (codename) hit = { id: 'singularity-setting', role: 'container', title: codename };
+        }
         if (hit) {
             anchors.push({ ...hit, line: i, start: starts[i], confidence: 1 });
         } else if (i === 0) {

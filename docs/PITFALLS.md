@@ -1259,3 +1259,205 @@ cases (no candidate/offset, empty half, non-integer offset), and the verifier ac
 verbatim and adjacent. The shipped book reads back **355 entries / 1,259,829 chars / 950 keys** with
 0 duplicate titles and every entry a substring of the capture.
 
+---
+
+## #57 A parsed world-info file can still lose every entry in the editor
+
+**Symptom.** Seven books (853 entries) opened in the world editor with an empty entry list, even
+though every file parsed and the API returned it. Five had no `uid` on any entry, one used an
+`entries` array, and `code.json` had semantic object keys with unrelated numeric uids.
+
+**Cause.** The editor resolves each entry with `data.entries[entry.uid]`. `readWorldInfoFile()`
+returned parsed JSON without enforcing that contract, so a missing or mismatched uid silently
+skipped the entry. The key list still loaded, which made the book look present while zero blocks
+rendered.
+
+**Rule.** Normalize at every boundary that returns or writes a book: read, import, and edit.
+Preserve self-addressed string uids, convert arrays, reuse a free existing uid, otherwise fall back
+to the entry's object key and record it in `extensions.legacy_id`; never drop or merge entries. The
+normalizer must be idempotent.
+
+**Check.** `tests/worldinfo-normalizer.test.js` covers missing uids, arrays, semantic-key/numeric-uid
+books, string uids, numeric zero, duplicate uids, idempotence, and read. `tests/worldinfo-endpoint.test.js`
+covers get/import/edit. All 35 repaired worlds are unchanged by the normalizer.
+
+---
+
+## #58 The API pill blinked red and the regex-preset toast appeared on their own
+
+**Symptom.** Mid-chat, with no user action, the connection/API area flipped from red to normal and a
+toast appeared: "Preset 'Freaky Frankenstein 5.4 Prose-Only' contains enabled regex scripts /
+Reload the chat for regex to take effect", while the send box read "Not connected to API!". It
+came back roughly every minute.
+
+**Measured cause.** Two things stacked.
+
+1. `public/scripts/sync-status.js` treated *any* change of the settings.json file hash as "sync
+   replaced my settings" and called the boot-time `getSettings()`. The browser itself rewrites
+   settings.json on every save (any toggle, and `loadOpenAISettings()` -> `#chat_completion_source`
+   change -> `reconnectOpenAi()` -> `saveSettingsDebounced()`), so ~30 s after each of its own saves
+   the page re-ran the whole boot loader. That loader calls `changeMainAPI()`
+   (`setOnlineStatus('no_connection')` = red) and `loadOpenAISettings()` (which triggers the
+   completion-source change again -> `reconnectOpenAi()` -> status check -> normal), hence the
+   red-to-normal blink, and it re-selects presets.
+2. On this device `kai_settings.preset_settings` is `'gui'`, so that same reload's
+   `loadKoboldSettings()` triggers `#settings_preset` change -> `PRESET_CHANGED`. The regex
+   extension's `checkPresetEmbeddedRegexScripts()` ignores the event payload and re-checks the
+   *current* (chat-completion) preset; that preset is listed in `preset_allowed_regex.openai`, so it
+   raised the toast with the chat-completion preset's name while the API was being reconnected.
+
+One unnecessary settings re-apply produced both symptoms. The reload hook exists so a stale UI does
+not overwrite a settings.json that sync just wrote; comparing the file's hash could not tell that
+write apart from the UI's own.
+
+**Rule.** Re-apply settings only when *sync itself* wrote settings.json. The server records that in
+`data/_sync/settings-applied-<handle>.json` (`src/sync/settings-applied.js`: hash of the bytes +
+timestamp) from the engine's pull/merge writes and from the hub's `PUT /api/sync/file` for
+settings.json - never on a push (the local file is untouched) and never for a browser save.
+`/api/sync-status` reports it as `settingsApplied` and no longer reports the file hash.
+`public/scripts/sync-applied-settings.js` turns the marker into apply/later/never: baseline on the
+first response unless sync wrote after the page loaded, apply once per new marker hash, and defer -
+do not drop - while a generation is running.
+
+**Check.** `tests/sync/settings-applied.test.js` covers the marker round-trip, a corrupt marker, and
+the whole decision matrix (first response older/newer than page load, unchanged marker, one-shot
+apply, deferral during a generation, no double apply); `tests/sync/engine.test.js` "settings.json:
+only sync writes are marked for the UI to re-apply" proves a push marks nothing while a pull/merge
+does and that a later browser save leaves the marker alone; `tests/sync/sync-status.test.js`
+"reports what sync wrote to settings.json, not the file hash" pins the endpoint contract. Manual
+check: with the page open, saving a setting must not move the API pill or raise the regex-preset
+toast; only a real pull/merge may re-apply settings.
+
+## #59 The glass chat column went flat slate in Zen while Chrome showed it correctly
+
+**Symptom.** On a theme with a transparent chat tint (Azure `chat_tint_color: rgba(23, 23, 23, 0)`) the
+message column renders as a solid `#585E6A` panel in Firefox/Zen while Chrome, same server and theme,
+shows the background image blurred through it. Reloading never helps; dragging the OS window edge by a
+few pixels does, until the next reload. Reported 2026-11-29.
+
+**Measured cause.** `public/style.css` carried upstream's `-webkit-transform: translateZ(0)` on `html`
+(the 2016 "fix for chrome flickering on blurred divs"). A transform on the root element makes `html` the
+backdrop root for `#chat { backdrop-filter: blur(11px) }`; when the page is loaded into a window that
+already has a composited surface - every reload, every restored tab - Gecko does not fold `#bg1`
+(`position: absolute; z-index: -1; background-attachment: fixed`) into that sample, so the filter blurs
+the blank white canvas. Pixel check: the blur tint `rgba(23, 30, 33, 0.61)` over white is `(113, 117,
+119)`, plus the message tint `rgba(0, 13, 57, 0.22)` gives `(88, 94, 105)` - the observed `#585E6A`
+within 1/255 per channel. A/B in real Zen 1.24.3b, blank profile, no extensions, one window size: with
+the transform = slate on load and on every reload; `html { transform: none }` = blurred background on
+first paint, four consecutive reloads, and a navigate into an already-open window. Chrome renders the
+same either way.
+
+**Rule.** Keep `transform`, `filter`, `will-change` and `contain: paint` off `html` and off every
+ancestor of `#chat`: Gecko resolves `backdrop-filter` against the nearest such ancestor, and the `#bg1`
+background layer falls outside the sample when that ancestor is the root. Compositing hints belong on
+the element that needs them, never on the root of the page.
+
+**Check.** With a transparent chat tint, a plain `Ctrl+R` must show the background image blurred through
+the column - not only after a window resize. In the console:
+`getComputedStyle(document.documentElement).transform` must be `none` while
+`getComputedStyle(document.querySelector('#chat')).backdropFilter` is `blur(...)`. No automated test: this
+is compositor behaviour, so the manual check above is the gate.
+
+## 51. "Import Card Lore" turned regex matching on for every entry of an imported lorebook
+
+**Symptom.** A card whose embedded `character_book` was a byte-for-byte copy of an on-disk
+lorebook (verified: 20 of 20 entries equal in key, comment and content) behaved differently once
+re-imported from the card. The file copy scanned keys as literal substrings; the imported copy
+matched every trigger as a regular expression — unescaped keys such as `a slave's cheering` were
+interpreted as patterns, keys that contain regex metacharacters would match more widely than
+written, and none of it was visible in the entry editor, because the fork never renders a regex
+control.
+
+**Cause (measured).** `convertCharacterBook` in `public/scripts/world-info.js` rebuilds entries as
+`{ ...newWorldInfoEntryTemplate, ... }` and maps roughly forty fields explicitly — but never
+assigns `use_regex`. This fork's `newWorldInfoEntryDefinition` has no `useRegex` field at all
+(upstream added it later), so the entry saved back to disk carried `use_regex: true` from the card's
+`entry.use_regex`, while the scanner never reads that field. The world editor's field mapping table
+and the `/api/worldinfo/edit` template were also missing it, so a manually correcting save could not
+have stuck either.
+
+**Rule.** Treat `use_regex` as card metadata, not scanner state: the converter must set it
+explicitly (`entry.extensions?.use_regex ?? false`) and keep it in the entry definition template so
+it survives the save round-trip. Any field present in the card schema but absent from
+`newWorldInfoEntryDefinition` must be mapped by hand in every converter — the spread only covers
+fields the fork knows about.
+
+**Check.** Import a card's book and compare `use_regex` of every stored entry against the source
+both times (`worlds/<name>.json`): all `false`. Node check that the three sites agree:
+`useRegex` appears in `newWorldInfoEntryDefinition`, in the editor mapping table, and in
+`convertCharacterBook`.
+
+## #60 The welcome screen's trash button asked the server to delete a file that doesn't exist
+
+**Symptom.** Deleting a recent chat from the welcome screen failed with server console lines
+`File not found 'data\default-user\chats\<character>\<chat>.jsonl'` and
+`The chat file was not deleted.`, and the chat stayed in the list after Ctrl+F5. The file did exist
+on disk, but its name begins with a space (` The 100 Girlfriends … - 2026-09-11@21h53m27s950ms.jsonl`,
+inherited from the character card's `chat` field), and the path in the error did not.
+
+**Cause (measured).** `welcomePanel.html` put the exact chat id into DOM attributes
+(`data-file="{{chat_name}}"`, plus `data-avatar`/`data-group`) and every row handler (open, rename,
+delete, pin) read it back. `sendWelcomePanel` renders through `renderTemplateAsync`, which runs
+`DOMPurify.sanitize` by default; DOMPurify trims every attribute value
+(`value = name === 'value' ? initValue : stringTrim(initValue)` in `_sanitizeAttributes`). The
+leading space was silently dropped, so delete sent `chatfile: "The 100….jsonl"` while the file on
+disk is `" The 100….jsonl"`. Verified live: `/api/chats/search` and `/api/chats/recent` return the
+name with the space, `sanitize-filename` preserves it, and `fs.existsSync` on the joined path is
+true — only the attribute-held copy was trimmed. The same trimming silently broke rename/open/pin
+for such names and the `flashChat` scroll match after re-render.
+
+**Rule.** Never carry exact names or filenames in DOM attributes that pass through DOMPurify — it
+trims attribute values. Rows carry a numeric index (`data-chat-index="{{@index}}"`) and handlers
+resolve the original object from the list that rendered them, so the exact string never leaves JS.
+
+**Check.** `tests/frontend/WelcomePanel.test.js` asserts the template emits `data-chat-index` and no
+`data-file`/`data-avatar`/`data-group`, and that the resolver returns a leading-space chat name
+unchanged. Manual: delete a recent chat whose file name starts with a space from the welcome screen;
+the server log must show `Deleted file: …\ The …` and the row must disappear after the refresh.
+
+## #61 A deleted chat stayed on the landing page
+
+**Symptom.** With the landing page (`data/default-user/extensions/landing-page/`) open, deleting a
+chat from SillyTavern's own recent-chats list, or from another device, changed nothing: the card
+stayed a normal, clickable chat card and still offered Continue. Reloading the page fixed it until
+the next delete. Deleting a *character* with its chats left cards that could not be closed: clicking
+one removed it, and it was back on the next show.
+
+**Cause (measured).** Three separate ones, kept apart on purpose:
+
+1. A stale cache was served. `invalidateChatData(scope)` returned early whenever `scope` was not the
+   scope the cache was built in. On the landing page the caller passed the deleted chat's own name,
+   which never equals the landing-page scope (`"char:null|-1"`), so the invalidation was dropped and
+   `getChatData()` kept returning the pre-delete list indefinitely.
+2. A delete that landed mid-request was undone by the response. The in-flight `/api/chats/recent`
+   read had already snapshotted the chat, and its promise was adopted as the cache after the
+   invalidation, so the card came straight back.
+3. The deleted chat was represented as *state*, not as absence. It was stamped `got: null` and
+   required a "Close chat" click, and stamping depended on matching a name: entries store
+   `chat.file_name` with `.jsonl` stripped (`prettyChatName`), while `CHAT_DELETED` carries the file
+   name, so any mismatch left a card with no way out. Deleting a chat is the user's own action; it
+   should not need a second confirmation.
+
+**Rule.** Three rules, each pinned by a test in
+`data/default-user/extensions/landing-page/tests/chat-data.mjs` (real modules against mocked
+SillyTavern globals, in a scratch copy laid out like the served URL tree):
+
+1. An invalidation always drops the cache, and it takes no argument: `invalidateChatData()` bumps a
+   `generation` counter. A load that started under an older generation is never adopted as the
+   cache, so a response that raced a delete cannot resurrect it.
+2. Represent a delete by absence, never by per-entry bookkeeping. Entries are built only from what
+   `/api/chats/recent` now lists, so after the reload the deleted chat has nothing left to render.
+   No `got: null`, no dismissed-key set, no "Close chat" step, nothing to name-match.
+3. Render only while the page is visible. `CHAT_DELETED` while a chat is open just drops the cache;
+   only closing the chat shows the page, and `prepareLanding()` reloads first. Deleting a *group*
+   emits no event at all, so group chats are re-read on every show. `CHARACTER_PAGE_LOADED` (emitted
+   at the end of `printCharacters()`, which the character-delete path goes through) re-reads the list
+   too, which is how a deleted character's chats disappear.
+
+**Check.** From the extension folder, `node tests/chat-data.mjs` must print `ALL PASS`. Scenarios to
+watch: "the stale load is not the cache", "the delete drops the cache at once", "a later read does
+not resurrect it", "the next show lists the chats without it", "a deleted character leaves no chat
+behind", "a show after a delete has no deleted chat". In the browser: delete a chat from
+SillyTavern's recent chats while the page is open (its card disappears, no dashed card, no click
+needed), delete a character with its chats (no leftover cards), delete a chat while inside a chat
+(the landing page must not appear; closing the chat shows the fresh list).
